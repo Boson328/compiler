@@ -3,8 +3,11 @@ mod token;
 
 use anyhow::{Context, Result};
 
+use std::error::Error;
 use std::{fs::File, io::Read};
+use xmltree::Element;
 
+use crate::parse::Engine;
 use crate::token::Tokenizer;
 
 fn main() -> Result<()> {
@@ -20,15 +23,41 @@ fn main() -> Result<()> {
 
     tokenizer.delete_comment();
 
-    let mut word_list: Vec<String> = vec![];
+    let mut word_list_list: Vec<Vec<String>> = vec![];
     for line in tokenizer.split_lines() {
-        let mut line_word_list = tokenizer.to_word_list(line);
-        word_list.append(&mut line_word_list);
+        let line_word_list = tokenizer.to_word_list(line);
+        word_list_list.push(line_word_list);
     }
 
-    tokenizer.generate_token_list(&word_list);
+    tokenizer.generate_token_list(&word_list_list);
 
-    println!("{:?}", tokenizer.get_token_list());
+    let mut parser = Engine::new(tokenizer.get_token_list());
+    parser.compile_class()?;
+
+    // ファイル出力ダルすぎてやめた
+    println!(
+        "{}",
+        format_xml(parser.get_output().join(" ").as_str(), "  ").unwrap()
+    );
 
     Ok(())
+}
+
+pub fn format_xml(xml_str: &str, indent: &str) -> Result<String, Box<dyn Error>> {
+    // XML文字列をパース
+    let element = Element::parse(xml_str.as_bytes())?;
+
+    // フォーマット設定
+    let mut output = Vec::new();
+    element.write_with_config(
+        &mut output,
+        xmltree::EmitterConfig::new()
+            .perform_indent(true)
+            .indent_string(indent.to_string())
+            .write_document_declaration(false)
+            .normalize_empty_elements(false), // 空要素を <tag></tag> 形式にする
+    )?;
+
+    // バイト配列を文字列に変換
+    Ok(String::from_utf8(output)?)
 }

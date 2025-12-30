@@ -148,7 +148,7 @@ const COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"//.*(?:\n|$)")
 const BLOCK_COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
 
 pub struct Tokenizer {
-    token_list: Vec<Token>,
+    token_list: Vec<(Token, usize)>,
     input_string: String,
 }
 
@@ -217,14 +217,16 @@ impl Tokenizer {
         return word_list;
     }
 
-    pub fn generate_token_list(&mut self, word_list: &Vec<String>) {
-        for word in word_list {
-            let token: Token = word.parse().unwrap();
-            self.token_list.push(token);
+    pub fn generate_token_list(&mut self, word_list_list: &Vec<Vec<String>>) {
+        for (line_number, word_list) in word_list_list.iter().enumerate() {
+            for word in word_list {
+                let token: Token = word.parse().unwrap();
+                self.token_list.push((token, line_number));
+            }
         }
     }
 
-    pub fn get_token_list(&mut self) -> Vec<Token> {
+    pub fn get_token_list(&mut self) -> Vec<(Token, usize)> {
         self.token_list.clone()
     }
 }
