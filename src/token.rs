@@ -1,6 +1,6 @@
-use std::{char, clone, str::FromStr, string, sync::LazyLock, vec};
+use std::{char, str::FromStr, sync::LazyLock, vec};
 
-use anyhow::{Context, Ok, Result, bail};
+use anyhow::{Ok, Result, bail};
 use regex::Regex;
 use strum::{Display, EnumString};
 
@@ -55,11 +55,27 @@ pub enum Symbol {
 
 impl Symbol {
     pub fn is_symbol(c: char) -> bool {
-        match c {
-            '{' | '}' | '(' | ')' | '[' | ']' | '.' | ',' | ';' | '+' | '-' | '*' | '/' | '&'
-            | '|' | '<' | '>' | '=' | '~' => true,
-            _ => false,
-        }
+        matches!(
+            c,
+            '{' | '}'
+                | '('
+                | ')'
+                | '['
+                | ']'
+                | '.'
+                | ','
+                | ';'
+                | '+'
+                | '-'
+                | '*'
+                | '/'
+                | '&'
+                | '|'
+                | '<'
+                | '>'
+                | '='
+                | '~'
+        )
     }
 
     pub fn from_char(c: char) -> Option<Self> {
@@ -87,7 +103,7 @@ impl Symbol {
         }
     }
 
-    pub fn to_char(self) -> char {
+    pub fn to_char(&self) -> char {
         match self {
             Symbol::LeftBrace => '{',
             Symbol::RightBrace => '}',
@@ -136,7 +152,7 @@ impl FromStr for Token {
             && let Some(symbol) = Symbol::from_char(c)
         {
             return Ok(Token::Symbol(symbol));
-        } else if s.len() > 0 {
+        } else if !s.is_empty() {
             return Ok(Token::Identifier(s.to_string()));
         }
 
@@ -144,8 +160,8 @@ impl FromStr for Token {
     }
 }
 
-const COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"//.*(?:\n|$)").unwrap());
-const BLOCK_COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
+static COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"//.*(?:\n|$)").unwrap());
+static BLOCK_COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)/\*.*?\*/").unwrap());
 
 pub struct Tokenizer {
     token_list: Vec<(Token, usize)>,
@@ -162,7 +178,7 @@ impl Tokenizer {
 
     pub fn delete_comment(&mut self) {
         let input = &self.input_string;
-        let input = COMMENT_RE.replace_all(&input, "\n");
+        let input = COMMENT_RE.replace_all(input, "\n");
         let input = BLOCK_COMMENT_RE.replace_all(&input, "\n");
 
         self.input_string = input.to_string();
@@ -173,9 +189,7 @@ impl Tokenizer {
         let splitted = splitted.map(|line| line.trim());
         let splitted = splitted.filter(|line| !line.is_empty());
         let splitted = splitted.map(|line| line.to_string());
-        let splitted = splitted.collect();
-
-        splitted
+        splitted.collect()
     }
 
     pub fn to_word_list(&self, line: String) -> Vec<String> {
@@ -214,10 +228,10 @@ impl Tokenizer {
         word_list.push(current_word);
         word_list.retain(|word| !word.is_empty());
 
-        return word_list;
+        word_list
     }
 
-    pub fn generate_token_list(&mut self, word_list_list: &Vec<Vec<String>>) {
+    pub fn generate_token_list(&mut self, word_list_list: &[Vec<String>]) {
         for (line_number, word_list) in word_list_list.iter().enumerate() {
             for word in word_list {
                 let token: Token = word.parse().unwrap();
