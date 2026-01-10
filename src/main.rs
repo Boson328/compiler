@@ -5,9 +5,12 @@ mod token;
 use anyhow::{Context, Result};
 
 use std::error::Error;
+use std::io::Write;
+use std::path::PathBuf;
 use std::{fs::File, io::Read};
 use xmltree::Element;
 
+use crate::compile::Compiler;
 use crate::parse::Engine;
 use crate::token::Tokenizer;
 
@@ -17,7 +20,7 @@ fn main() -> Result<()> {
         .context("ファイル名いれてください")?;
 
     let mut string_file = String::new();
-    let mut jack_file = File::open(path)?;
+    let mut jack_file = File::open(&path)?;
     jack_file.read_to_string(&mut string_file)?;
 
     let mut tokenizer = Tokenizer::new(string_file);
@@ -34,12 +37,17 @@ fn main() -> Result<()> {
 
     let mut parser = Engine::new(tokenizer.get_token_list());
     parser.compile_class()?;
+    let mut compiler = Compiler::new(tokenizer.get_token_list());
+    compiler.compile_class()?;
 
     // ファイル出力ダルすぎてやめた
-    println!(
-        "{}",
-        format_xml(parser.get_output().join(" ").as_str(), "  ").unwrap()
-    );
+    // println!("{}", compiler.get_output().join(""));
+
+    let output = compiler.get_output().join("");
+    let mut path = PathBuf::from(path);
+    path.set_extension("vm");
+    let mut vm_file = File::create(path)?;
+    vm_file.write_all(output.as_bytes())?;
 
     Ok(())
 }

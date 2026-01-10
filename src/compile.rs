@@ -1,4 +1,4 @@
-use anyhow::{Ok, Result, bail};
+use anyhow::{Context, Ok, Result, bail};
 
 use crate::token::{Keyword, Symbol, Token};
 
@@ -33,10 +33,13 @@ macro_rules! try_process {
 
 macro_rules! name_process {
     ($self:expr) => {{
-        match $self.token_list.remove(0).0 {
+        let token = $self.token_list.remove(0);
+        match token.0 {
             Token::Identifier(name) => Ok(name),
             _ => Err(anyhow::anyhow!(
-                "トークンの形が違ってidentifier取り出せなかったよ"
+                "トークンの形が違ってidentifier取り出せなかったよ {}行目 {:?}",
+                token.1,
+                token.0
             )),
         }
     }};
@@ -62,6 +65,7 @@ enum SubroutineVarKind {
     Local,
 }
 
+#[derive(Debug)]
 pub struct ClassVar {
     var_name: String,
     var_type: VarType,
@@ -69,6 +73,7 @@ pub struct ClassVar {
     var_number: usize,
 }
 
+#[derive(Debug)]
 pub struct SubroutineVar {
     var_name: String,
     var_type: VarType,
@@ -76,12 +81,13 @@ pub struct SubroutineVar {
     var_number: usize,
 }
 
+#[derive(Debug)]
 pub struct Compiler {
     token_list: Vec<(Token, usize)>,
     output: Vec<String>,
     class_name: String,
-    class_table: Vec<ClassVar>,
-    subroutine_table: Vec<SubroutineVar>,
+    class_var_table: Vec<ClassVar>,
+    subroutine_var_table: Vec<SubroutineVar>,
     if_count: usize,
     while_count: usize,
 }
@@ -92,8 +98,8 @@ impl Compiler {
             token_list,
             output: vec![],
             class_name: String::new(),
-            class_table: vec![],
-            subroutine_table: vec![],
+            class_var_table: vec![],
+            subroutine_var_table: vec![],
             if_count: 0,
             while_count: 0,
         }
@@ -103,16 +109,8 @@ impl Compiler {
         self.output.push(format!("{}\n", string));
     }
 
-    fn start_tag(&mut self, tag_name: &str) {
-        self.output.push(format!("<{}>", tag_name));
-    }
-
-    fn end_tag(&mut self, tag_name: &str) {
-        self.output.push(format!("</{}>", tag_name));
-    }
-
     fn subroutine_var_index(&self, var_name: &str) -> Option<usize> {
-        for (idx, subroutine_var) in self.subroutine_table.iter().enumerate() {
+        for (idx, subroutine_var) in self.subroutine_var_table.iter().enumerate() {
             if subroutine_var.var_name.as_str() == var_name {
                 return Some(idx);
             }
@@ -122,7 +120,7 @@ impl Compiler {
     }
 
     fn class_var_index(&self, var_name: &str) -> Option<usize> {
-        for (idx, class_var) in self.class_table.iter().enumerate() {
+        for (idx, class_var) in self.class_var_table.iter().enumerate() {
             if class_var.var_name.as_str() == var_name {
                 return Some(idx);
             }
@@ -132,43 +130,43 @@ impl Compiler {
     }
 
     fn field_var_count(&self) -> usize {
-        self.class_table
+        self.class_var_table
             .iter()
             .filter(|&x| matches!(x.var_kind, ClassVarKind::Field))
             .count()
     }
 
     fn static_var_count(&self) -> usize {
-        self.class_table
+        self.class_var_table
             .iter()
             .filter(|&x| matches!(x.var_kind, ClassVarKind::Static))
             .count()
     }
 
     fn arg_var_count(&self) -> usize {
-        self.subroutine_table
+        self.subroutine_var_table
             .iter()
             .filter(|&x| matches!(x.var_kind, SubroutineVarKind::Arg))
             .count()
     }
 
     fn local_var_count(&self) -> usize {
-        self.subroutine_table
+        self.subroutine_var_table
             .iter()
             .filter(|&x| matches!(x.var_kind, SubroutineVarKind::Local))
             .count()
     }
 
     fn resolve_var(&self, var_name: &str) -> Result<(&'static str, usize)> {
-        if let Some(idx) = self.class_var_index(&var_name) {
-            let var_number = self.class_table[idx].var_number;
-            match self.class_table[idx].var_kind {
+        if let Some(idx) = self.class_var_index(var_name) {
+            let var_number = self.class_var_table[idx].var_number;
+            match self.class_var_table[idx].var_kind {
                 ClassVarKind::Field => Ok(("this", var_number)),
                 ClassVarKind::Static => Ok(("static", var_number)),
             }
-        } else if let Some(idx) = self.subroutine_var_index(&var_name) {
-            let var_number = self.subroutine_table[idx].var_number;
-            match self.subroutine_table[idx].var_kind {
+        } else if let Some(idx) = self.subroutine_var_index(var_name) {
+            let var_number = self.subroutine_var_table[idx].var_number;
+            match self.subroutine_var_table[idx].var_kind {
                 SubroutineVarKind::Arg => Ok(("argument", var_number)),
                 SubroutineVarKind::Local => Ok(("local", var_number)),
             }
@@ -226,17 +224,29 @@ impl Compiler {
         // varName
         let var_name = name_process!(self)?;
 
-        self.class_table.push(ClassVar {
+        self.class_var_table.push(ClassVar {
             var_name,
-            var_type,
-            var_kind,
+            var_type: var_type.clone(),
+            var_kind: var_kind.clone(),
             var_number,
         });
 
         // (',' varName)* ';'
         while try_process!(self, Token::Symbol(Symbol::SemiColon)).is_err() {
             process!(self, Token::Symbol(Symbol::Comma))?;
-            process!(self, Token::Identifier(_))?;
+            let var_name = name_process!(self)?;
+
+            let var_number = match var_kind {
+                ClassVarKind::Field => self.field_var_count(),
+                ClassVarKind::Static => self.static_var_count(),
+            };
+
+            self.class_var_table.push(ClassVar {
+                var_name,
+                var_type: var_type.clone(),
+                var_kind: var_kind.clone(),
+                var_number,
+            });
         }
 
         Ok(())
@@ -301,7 +311,7 @@ impl Compiler {
                 var_name,
                 var_type,
                 var_kind: SubroutineVarKind::Arg,
-                var_number: self.arg_var_count(),
+                var_number: subroutine_table.len(),
             });
 
             // ','があるときは','を処理する
@@ -315,6 +325,9 @@ impl Compiler {
 
         // '{'
         process!(self, Token::Symbol(Symbol::LeftBrace))?;
+
+        // compile_subroutine_var_decの前に設置する必要あり
+        self.subroutine_var_table = subroutine_table;
 
         // subroutineBody
         // var_countは関数に必要なローカル変数の数を把握するために必要
@@ -334,15 +347,13 @@ impl Compiler {
             self.write_line(&format!("push constant {field_var_count}"));
             self.write_line("call Memory.alloc 1");
             self.write_line("pop pointer 0");
-            self.write_line("");
         }
 
         self.compile_subroutine_statements()?;
 
         // '}'
-        process!(self, Token::Symbol(Symbol::RightBrace))?;
 
-        self.subroutine_table = subroutine_table;
+        process!(self, Token::Symbol(Symbol::RightBrace))?;
 
         Ok(())
     }
@@ -366,7 +377,7 @@ impl Compiler {
                     process!(self, Token::Symbol(Symbol::Comma))?;
                 }
 
-                self.subroutine_table.push(SubroutineVar {
+                self.subroutine_var_table.push(SubroutineVar {
                     var_name,
                     var_type: var_type.clone(),
                     var_kind: SubroutineVarKind::Local,
@@ -428,7 +439,10 @@ impl Compiler {
 
         // varName(identifier)
         let var_name = name_process!(self)?;
-        let (var_segment, var_number) = self.resolve_var(&var_name)?;
+        let (var_segment, var_number) = self.resolve_var(&var_name).context(format!(
+            "at let statement\n {var_name}\n{:?}",
+            self.class_var_table
+        ))?;
 
         // ('[' expression ']')?
         // '['
@@ -457,6 +471,8 @@ impl Compiler {
             self.write_line("pop pointer 1");
             self.write_line("push temp 0");
             self.write_line("pop that 0");
+        } else {
+            self.write_line(&format!("pop {var_segment} {var_number}"));
         }
 
         // ';'
@@ -472,12 +488,17 @@ impl Compiler {
         // '('
         process!(self, Token::Symbol(Symbol::LeftParen))?;
 
+        let class_name = self.class_name.clone();
+
         let if_count = self.if_count;
         self.if_count += 1;
 
         // expression
         self.compile_expression()?; // +1
-        self.write_line(&format!("if-goto IF_FALSE{}", if_count)); // -1
+
+        self.write_line(&format!("if-goto IF_TRUE{class_name}{if_count}")); // -1
+        self.write_line(&format!("goto IF_FALSE{class_name}{if_count}"));
+        self.write_line(&format!("label IF_TRUE{class_name}{if_count}"));
 
         // ')'
         process!(self, Token::Symbol(Symbol::RightParen))?;
@@ -485,22 +506,22 @@ impl Compiler {
         // '{' statements '}'
         self.compile_block_statements()?;
 
-        self.write_line(&format!("goto IF_LEFT{}", if_count));
+        self.write_line(&format!("goto IF_LEFT{class_name}{if_count}"));
 
-        self.write_line(&format!("label IF_FALSE{}", if_count));
-
+        self.write_line(&format!("label IF_FALSE{class_name}{if_count}"));
         // 'else' ?
         if try_process!(self, Token::Keyword(Keyword::Else)).is_ok() {
             // '{' statements '}'
             self.compile_block_statements()?;
         }
 
-        self.write_line(&format!("label IF_LEFT{}", if_count));
+        self.write_line(&format!("label IF_LEFT{class_name}{if_count}"));
 
         Ok(())
     }
 
     fn compile_while_statement(&mut self) -> Result<()> {
+        let class_name = self.class_name.clone();
         let while_count = self.while_count;
         self.while_count += 1;
 
@@ -510,12 +531,14 @@ impl Compiler {
         // '('
         process!(self, Token::Symbol(Symbol::LeftParen))?;
 
-        self.write_line(&format!("label WHILE_EXP{}", while_count));
+        self.write_line(&format!("label WHILE_EXP{class_name}{while_count}"));
 
         // expression
         self.compile_expression()?; // +1
 
-        self.write_line(&format!("if-goto WHILE_END{}", while_count)); // -1
+        self.write_line("not");
+
+        self.write_line(&format!("if-goto WHILE_END{class_name}{while_count}")); // -1
 
         // ')'
         process!(self, Token::Symbol(Symbol::RightParen))?;
@@ -523,9 +546,9 @@ impl Compiler {
         // '{' statements '}'
         self.compile_block_statements()?;
 
-        self.write_line(&format!("goto WHILE_EXP{}", while_count));
+        self.write_line(&format!("goto WHILE_EXP{class_name}{while_count}"));
 
-        self.write_line(&format!("label WHILE_END{}", while_count));
+        self.write_line(&format!("label WHILE_END{class_name}{while_count}"));
 
         Ok(())
     }
@@ -534,9 +557,10 @@ impl Compiler {
         // 'do'
         process!(self, Token::Keyword(Keyword::Do))?;
 
-        let name = name_process!(self)?;
+        // let name = name_process!(self).context("at do")?;
         // subroutineCall
-        self.compile_subroutine_call(name)?;
+        // self.compile_subroutine_call(name)?;
+        self.compile_expression()?;
 
         self.write_line("pop temp 0");
 
@@ -579,7 +603,7 @@ impl Compiler {
         Ok(())
     }
 
-    fn compile_term2(&mut self) -> Result<()> {
+    fn compile_term(&mut self) -> Result<()> {
         match self.token_list.remove(0).0 {
             Token::Integer(number) => {
                 self.write_line(&format!("push constant {}", number));
@@ -600,7 +624,8 @@ impl Compiler {
             }
 
             Token::Keyword(Keyword::True) => {
-                self.write_line("push constant -1");
+                self.write_line("push constant 0");
+                self.write_line("not");
             }
 
             Token::Keyword(Keyword::False) => {
@@ -608,7 +633,7 @@ impl Compiler {
             }
 
             Token::Keyword(Keyword::Null) => {
-                // self.write_line("push constant ");
+                self.write_line("push constant 0");
             }
 
             Token::Keyword(Keyword::This) => {
@@ -636,8 +661,8 @@ impl Compiler {
 
             // varName ('[' expression ']')? | subroutineCall
             Token::Identifier(identifier) => {
-                if self.token_list[1].0 == Token::Symbol(Symbol::LeftParen)
-                    || self.token_list[1].0 == Token::Symbol(Symbol::Dot)
+                if self.token_list[0].0 == Token::Symbol(Symbol::LeftParen)
+                    || self.token_list[0].0 == Token::Symbol(Symbol::Dot)
                 {
                     // subroutineCall
                     self.compile_subroutine_call(identifier)?;
@@ -647,7 +672,11 @@ impl Compiler {
                     // varName(identifier)
                     let var_name = identifier;
 
-                    let (var_segment, var_number) = self.resolve_var(&var_name)?;
+                    let (var_segment, var_number) =
+                        self.resolve_var(&var_name).context(format!(
+                            "at identifier {var_name}\n{:?}\n{:?}",
+                            self.subroutine_var_table, self.class_var_table
+                        ))?;
 
                     self.write_line(&format!("push {} {}", var_segment, var_number));
 
@@ -668,17 +697,6 @@ impl Compiler {
                 self.token_list[0].1,
                 self.token_list[0].0
             ),
-        }
-
-        Ok(())
-    }
-
-    fn compile_term(&mut self) -> Result<()> {
-        match self.token_list[0].0 {
-            // integerConstant
-            Token::Integer(_) => process!(self, Token::Integer(_))?,
-            // stringConstant
-            Token::String(_) => process!(self, Token::String(_))?,
         }
 
         Ok(())
@@ -707,7 +725,7 @@ impl Compiler {
                 Symbol::Plus => Ok("add"),
                 Symbol::Minus => Ok("sub"),
                 Symbol::Asterisk => Ok("call Math.multiply 2"),
-                Symbol::Slash => Ok("call Math.devide 2"),
+                Symbol::Slash => Ok("call Math.divide 2"),
                 Symbol::Ampersand => Ok("and"),
                 Symbol::Pipe => Ok("or"),
                 Symbol::Lt => Ok("lt"),
@@ -719,37 +737,58 @@ impl Compiler {
         }
     }
 
-    fn compile_subroutine_call(&mut self, subroutine_name: String) -> Result<()> {
+    fn compile_subroutine_call(&mut self, first_name: String) -> Result<()> {
+        let mut is_method = false;
+        // ちょっとずるいけど、初期値これにしとく
+        let mut method_vm_segment = "pointer";
+        let mut method_vm_number = 0;
         // className
-        let class_name = if self.token_list[1].0 == Token::Symbol(Symbol::Dot) {
-            let mut name = subroutine_name;
-            process!(self, Token::Symbol(Symbol::Dot))?;
+        let (class_name, subroutine_name) = if self.token_list[0].0 == Token::Symbol(Symbol::Dot) {
+            // (className | varName).subroutineName
+            process!(self, Token::Symbol(Symbol::Dot)).context("at subroutine_call")?;
+            let subroutine_name = name_process!(self)?;
 
-            if let Some(idx) = self.class_var_index(&name) {
-                let kind = &self.class_table[idx].var_type;
+            let class_name = if let Some(idx) = self.class_var_index(&first_name) {
+                let kind = &self.class_var_table[idx].var_type;
                 if let VarType::Class(var_class_name) = kind {
-                    name = var_class_name.clone()
+                    (method_vm_segment, method_vm_number) = self.resolve_var(&first_name)?;
+                    is_method = true;
+                    var_class_name.clone()
+                } else {
+                    bail!("クラス型じゃない")
                 }
-            }
-            if let Some(idx) = self.subroutine_var_index(&name) {
-                let kind = &self.subroutine_table[idx].var_type;
+            } else if let Some(idx) = self.subroutine_var_index(&first_name) {
+                let kind = &self.subroutine_var_table[idx].var_type;
                 if let VarType::Class(var_class_name) = kind {
-                    name = var_class_name.clone()
+                    (method_vm_segment, method_vm_number) = self.resolve_var(&first_name)?;
+                    is_method = true;
+                    var_class_name.clone()
+                } else {
+                    bail!("クラス型じゃない")
                 }
-            }
+            } else {
+                first_name
+            };
 
-            name
+            (class_name, subroutine_name)
         } else {
-            self.class_name.clone()
-        };
+            // (this.) subroutineName
+            is_method = true;
 
-        // subroutineName
-        let subroutine_name = name_process!(self)?;
+            (self.class_name.clone(), first_name)
+        };
 
         // '('
         process!(self, Token::Symbol(Symbol::LeftParen))?;
 
         let mut arg_count = 0;
+
+        if is_method {
+            arg_count = 1;
+
+            self.write_line(&format!("push {method_vm_segment} {method_vm_number}"));
+        }
+
         while self.token_list[0].0 != Token::Symbol(Symbol::RightParen) {
             // expression
             self.compile_expression()?;
