@@ -1,0 +1,112 @@
+// JackOS Memory実装（nand2tetris公式版）
+// メタデータ: [0]=サイズ, [1]=nextポインタ
+
+class Memory {
+    static int heapBase;
+    static Array freeList, heap;
+    static int SIZE, NEXT_POINTER;
+
+    /** Initializes the class. */
+    function void init() {
+        let SIZE = 0;
+        let NEXT_POINTER = 1;
+        let heapBase = 2048;
+        let freeList = 2048;
+        let freeList[0] = 14334;  // ヒープサイズ
+        let freeList[1] = 0;      // nextポインタ
+        return;
+    }
+
+    function int peek(int addr) {
+        var Array memory;
+        let memory = 0;
+        return memory[addr];
+    }
+
+    function void poke(int addr, int value) {
+        var Array memory;
+        let memory = 0;
+        let memory[addr] = value;
+        return;
+    }
+
+    /** Finds an available RAM block of the given size and returns
+     *  a reference to its base address. */
+    function Array alloc(int size) {
+        var int segmentSize, requiredSize;
+        var Array segment, prevSegment, nextSegment;
+
+        let segment = freeList;
+        let prevSegment = 0;
+        let requiredSize = size + 1;
+
+        while (~(segment = 0)) {
+            let segmentSize = segment[0];
+
+            // segmentSize >= requiredSize + 2
+            if (~(segmentSize < (requiredSize + 2))) {
+                // 使うセグメントの分空けて、Freeの部分のセグメントを作る
+                let nextSegment = segment + requiredSize;
+                let nextSegment[SIZE] = segmentSize - requiredSize;
+                let nextSegment[NEXT_POINTER] = segment[NEXT_POINTER];
+
+                if (~(prevSegment = 0)) {
+                    let prevSegment[NEXT_POINTER] = nextSegment;
+                } else {
+                    let freeList = nextSegment;
+                }
+
+                let segment[SIZE] = requiredSize;
+                return segment + 1;
+            }
+
+            let prevSegment = segment;
+            let segment = segment[NEXT_POINTER];
+        }
+
+        return 0;
+    }
+
+    /** De-allocates the given object by making it available for future allocations. */
+    function void deAlloc(Array o) {
+        var int segment, segmentSize;
+        var int freeSegment, nextFreeSegment;
+        var Array temp;
+
+        let segment = o - 1;  // メタデータ（サイズ）の位置に戻す
+        let segmentSize = segment[SIZE];
+
+        let freeSegment = freeList;
+        let nextFreeSegment = 0;
+
+        // フリーリスト内の正しい位置を見つける（アドレス順）
+        while (freeSegment & (freeSegment[NEXT_POINTER] > 0) & (freeSegment < segment)) {
+            let nextFreeSegment = freeSegment;
+            let freeSegment = freeSegment[NEXT_POINTER];
+        }
+
+        //　つながりとしては nextFreeSegment -> segment -> freeSegment
+
+        // segmentをリストに挿入
+        let segment[1] = freeSegment;
+        if (nextFreeSegment) {
+            let nextFreeSegment[1] = segment;
+        } else {
+            let freeList = segment;
+        }
+
+       /* while (freeSegment & freeSegment[1]) {
+            if ((freeSegment + freeSegment[0] + 1) = freeSegment[1]) {
+                // 隣同士：統合する
+                let temp = freeSegment[1];
+                let freeSegment[0] = freeSegment[0] + 1 + temp[0];
+                let freeSegment[1] = temp[1];
+            } else {
+                let freeSegment = freeSegment[1];
+            }
+        }
+        */
+
+        return;
+    }
+}

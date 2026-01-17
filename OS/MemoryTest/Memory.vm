@@ -1,0 +1,221 @@
+function Memory.init 0
+push constant 0
+pop static 3
+push constant 1
+pop static 4
+push constant 2048
+pop static 0
+push constant 2048
+pop static 1
+push static 1
+push constant 0
+add
+push constant 14334
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push static 1
+push constant 1
+add
+push constant 0
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push constant 0
+return
+function Memory.peek 1
+push constant 0
+pop local 0
+push local 0
+push argument 0
+add
+pop pointer 1
+push that 0
+return
+function Memory.poke 1
+push constant 0
+pop local 0
+push local 0
+push argument 0
+add
+push argument 1
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push constant 0
+return
+function Memory.alloc 5
+push static 1
+pop local 2
+push constant 0
+pop local 3
+push argument 0
+push constant 1
+add
+pop local 1
+label WHILE_EXPMemory0
+push local 2
+push constant 0
+eq
+not
+not
+if-goto WHILE_ENDMemory0
+push local 2
+push constant 0
+add
+pop pointer 1
+push that 0
+pop local 0
+push local 0
+push local 1
+push constant 2
+add
+lt
+not
+if-goto IF_TRUEMemory0
+goto IF_FALSEMemory0
+label IF_TRUEMemory0
+push local 2
+push local 1
+add
+pop local 4
+push local 4
+push static 3
+add
+push local 0
+push local 1
+sub
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push local 4
+push static 4
+add
+push local 2
+push static 4
+add
+pop pointer 1
+push that 0
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push local 3
+push constant 0
+eq
+not
+if-goto IF_TRUEMemory1
+goto IF_FALSEMemory1
+label IF_TRUEMemory1
+push local 3
+push static 4
+add
+push local 4
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+goto IF_LEFTMemory1
+label IF_FALSEMemory1
+push local 4
+pop static 1
+label IF_LEFTMemory1
+push local 2
+push static 3
+add
+push local 1
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push local 2
+push constant 1
+add
+return
+goto IF_LEFTMemory0
+label IF_FALSEMemory0
+label IF_LEFTMemory0
+push local 2
+pop local 3
+push local 2
+push static 4
+add
+pop pointer 1
+push that 0
+pop local 2
+goto WHILE_EXPMemory0
+label WHILE_ENDMemory0
+push constant 0
+return
+function Memory.deAlloc 5
+push argument 0
+push constant 1
+sub
+pop local 0
+push local 0
+push static 3
+add
+pop pointer 1
+push that 0
+pop local 1
+push static 1
+pop local 2
+push constant 0
+pop local 3
+label WHILE_EXPMemory1
+push local 2
+push local 2
+push static 4
+add
+pop pointer 1
+push that 0
+push constant 0
+gt
+and
+push local 2
+push local 0
+lt
+and
+not
+if-goto WHILE_ENDMemory1
+push local 2
+pop local 3
+push local 2
+push static 4
+add
+pop pointer 1
+push that 0
+pop local 2
+goto WHILE_EXPMemory1
+label WHILE_ENDMemory1
+push local 0
+push constant 1
+add
+push local 2
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+push local 3
+if-goto IF_TRUEMemory2
+goto IF_FALSEMemory2
+label IF_TRUEMemory2
+push local 3
+push constant 1
+add
+push local 0
+pop temp 0
+pop pointer 1
+push temp 0
+pop that 0
+goto IF_LEFTMemory2
+label IF_FALSEMemory2
+push local 0
+pop static 1
+label IF_LEFTMemory2
+push constant 0
+return
