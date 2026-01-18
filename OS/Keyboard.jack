@@ -48,6 +48,9 @@ class Keyboard {
         while (Keyboard.keyPressed() = 0) {}
         let c = Keyboard.keyPressed();
         while (~(Keyboard.keyPressed() = 0)) {}
+        if (~(c = backSpace)) {
+            do Output.printChar(c);
+        }
         return c;
     }
 
@@ -66,11 +69,13 @@ class Keyboard {
              let nowChar = Keyboard.readChar();
 
              if (nowChar = newLine) {
+                do Output.println();
                 return str;
              } else {
                 if (nowChar = backSpace) {
                     if (str.length() > 0) {
                         do str.eraseLastChar();
+                        do Output.backSpace();
                     }
                 } else {
                     do str.appendChar(nowChar);
@@ -101,9 +106,11 @@ class Keyboard {
                 if (nowChar = backSpace) {
                     if (str.length() > 0) {
                         do str.eraseLastChar();
+                        do Output.backSpace();
                     }
                 } else {
                     if ((nowChar < 48) | (nowChar > 57)) {
+                        do Output.println();
                         return str.intValue();
                     } else {
                         do str.appendChar(nowChar);

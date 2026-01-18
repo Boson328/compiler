@@ -5,38 +5,197 @@
 /**
  * A library of functions for displaying graphics on the screen.
  * The Hack physical screen consists of 512 rows (indexed 0..511, top to bottom)
- * of 256 pixels each (indexed 0..255, left to right). The top left pixel on 
+ * of 256 pixels each (indexed 0..255, left to right). The top left pixel on
  * the screen is indexed (0,0).
  */
 class Screen {
+    static int BASE, KEYBOARD;
+    static boolean color;
+    static Array twoToThe;
 
     /** Initializes the Screen. */
     function void init() {
+        let twoToThe = Array.new(16);
+        let twoToThe[0] = 1; // 1
+        let twoToThe[1] = 2; // 10
+        let twoToThe[2] = 4; // 100
+        let twoToThe[3] = 8; // 1000
+        let twoToThe[4] = 16;
+        let twoToThe[5] = 32;
+        let twoToThe[6] = 64;
+        let twoToThe[7] = 128;
+        let twoToThe[8] = 256;
+        let twoToThe[9] = 512;
+        let twoToThe[10] = 1024;
+        let twoToThe[11] = 2048;
+        let twoToThe[12] = 4096;
+        let twoToThe[13] = 8192;
+        let twoToThe[14] = 16384;
+        let twoToThe[15] = 16384 + 16384;
+        let BASE = 16384;
+        let KEYBOARD = 24576;
+        let color = true;
+        return;
     }
+
+	function int getScreenAddress(int x, int y){
+		return BASE + (32 * y) + (x / 16);
+	}
 
     /** Erases the entire screen. */
     function void clearScreen() {
+        var int i;
+        let i = BASE;
+
+        while (i < KEYBOARD) {
+            do Memory.poke(i, 0);
+            let i = i + 1;
+        }
+
+        return;
     }
 
     /** Sets the current color, to be used for all subsequent drawXXX commands.
      *  Black is represented by true, white by false. */
     function void setColor(boolean b) {
+        let color = b;
+
+        return;
     }
 
     /** Draws the (x,y) pixel, using the current color. */
     function void drawPixel(int x, int y) {
+        var int value, address, pos, wa;
+        let address = Screen.getScreenAddress(x, y);
+
+        let pos = x - ((x / 16) * 16);
+        let wa = twoToThe[pos];
+
+        let value = Memory.peek(address);
+
+        if (color) {
+            let value = value | wa;
+        } else {
+            let value = value & ~(wa);
+        }
+
+        do Memory.poke(address, value);
+
+        return;
     }
 
     /** Draws a line from pixel (x1,y1) to pixel (x2,y2), using the current color. */
     function void drawLine(int x1, int y1, int x2, int y2) {
+        var int a, b, diff, tmp;
+        var int dx, dy;
+
+        let a = 0;
+        let b = 0;
+        let diff = 0;
+
+        if (x1 > x2) {
+            let tmp = x1;
+            let x1 = x2;
+            let x2 = tmp;
+
+            let tmp = y1;
+            let y1 = y2;
+            let y2 = tmp;
+        }
+
+        let dx = x2 - x1;
+        let dy = y2 - y1;
+
+        if ((dx = 0) & (dy = 0)) {
+            do Screen.drawPixel(x1, y1);
+            return;
+        }
+
+        if (dx = 0) {
+            if (dy < 0) {
+                while (~(b < dy)) {
+                    do Screen.drawPixel(x1, y1 + b);
+                    let b = b - 1;
+                }
+            }
+            else {
+                while (~(b > dy)) {
+                    do Screen.drawPixel(x1, y1 + b);
+                    let b = b + 1;
+                }
+            }
+            return;
+        }
+        if (dy = 0) {
+            while (~(a > dx)) {
+                do Screen.drawPixel(x1 + a, y1);
+                let a = a + 1;
+            }
+            return;
+        }
+
+
+
+        if (dy > 0) {
+            while (~(a > dx) & ~(b > dy)) {
+                do Screen.drawPixel(x1 + a, y1 + b);
+
+                if (diff < 0) {
+                    let a = a + 1;
+                    let diff = diff + dy;
+                } else {
+                    let b = b + 1;
+                    let diff = diff - dx;
+                }
+            }
+        } else {
+            let dy = -dy;
+            while (~(a > dx) & ~(b > dy)) {
+                do Screen.drawPixel(x1 + a, y1 - b);
+
+                if (diff < 0) {
+                    let a = a + 1;
+                    let diff = diff + dy;
+                } else {
+                    let b = b + 1;
+                    let diff = diff - dx;
+                }
+            }
+        }
+        return;
     }
 
     /** Draws a filled rectangle whose top left corner is (x1, y1)
      *  and bottom right corner is (x2,y2), using the current color. */
     function void drawRectangle(int x1, int y1, int x2, int y2) {
+        var int i, xLen, yLen;
+        let i = 0;
+        let xLen = x2 - x1;
+        let yLen = y2 - y1;
+
+
+        while (~(i > yLen)) {
+            do Screen.drawLine(x1, y1 + i, x2, y1 + i);
+            let i = i + 1;
+        }
+        return;
     }
 
     /** Draws a filled circle of radius r<=181 around (x,y), using the current color. */
     function void drawCircle(int x, int y, int r) {
+        var int dy, zure;
+        let dy = 0;
+
+        if (r > 181) {
+            let r = 181;
+        }
+
+        while (~(dy > r)) {
+            let zure = Math.sqrt((r * r) - (dy * dy));
+            do Screen.drawLine(x - zure, y + dy, x + zure, y + dy);
+            do Screen.drawLine(x - zure, y - dy, x + zure, y - dy);
+            let dy = dy + 1;
+        }
+        return;
     }
 }
