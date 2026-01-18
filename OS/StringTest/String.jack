@@ -1,0 +1,187 @@
+// This file is part of www.nand2tetris.org
+// and the book "The Elements of Computing Systems"
+// by Nisan and Schocken, MIT Press.
+// File name: projects/12/String.jack
+/**
+ * Represents character strings. In addition for constructing and disposing
+ * strings, the class features methods for getting and setting individual
+ * characters of the string, for erasing the string's last character,
+ * for appending a character to the string's end, and more typical
+ * string-oriented operations.
+ */
+class String {
+    field int current_len, max_len;
+    field Array str_array;
+
+    /** constructs a new empty string with a maximum length of maxLength
+     *  and initial length of 0. */
+    constructor String new(int maxLength) {
+        if (maxLength < 1) {
+            let maxLength = 1;
+        }
+        let str_array = Memory.alloc(maxLength);
+        let current_len = 0;
+        let max_len = maxLength;
+        return this;
+    }
+
+    /** Disposes this string. */
+    method void dispose() {
+        return Memory.deAlloc(this);
+    }
+
+    /** Returns the current length of this string. */
+    method int length() {
+        return current_len;
+    }
+
+    /** Returns the character at the j-th location of this string. */
+    method char charAt(int j) {
+        return str_array[j];
+    }
+
+    method int intAt(int j) {
+        var char c;
+        let c = charAt(j);
+        if ((c > 47) & (c < 58)) {
+            return c - 48;
+        }
+        return -1;
+    }
+
+    /** Sets the character at the j-th location of this string to c. */
+    method void setCharAt(int j, char c) {
+        let str_array[j] = c;
+        return;
+    }
+
+    /** Appends c to this string's end and returns this string. */
+    method String appendChar(char c) {
+        let str_array[current_len] = c;
+        let current_len = current_len + 1;
+
+        return this;
+    }
+
+    /** Erases the last character from this string. */
+    method void eraseLastChar() {
+        let current_len = current_len - 1;
+        let str_array[current_len] = 0;
+
+        return;
+    }
+
+    function int string2Int(String str) {
+        var int val, i;
+        var boolean isMinus;
+
+        let val = 0;
+        let i = 0;
+        let isMinus = false;
+
+        if (str.charAt(i) = 45) {
+            let i = 1;
+            let isMinus = true;
+        }
+
+        while (~(i > str.length())) {
+            if (~(str.intAt(i) = -1)) {
+                let val = val * 10 + str.intAt(i);
+
+            }
+            let i = i + 1;
+        }
+
+        if (isMinus) {
+            let val = -val;
+        }
+
+        return val;
+    }
+
+    function String cat(String to, String from) {
+        var int i, fromLength;
+        let i = 0;
+        let fromLength = from.length();
+        while (i < fromLength) {
+            do to.appendChar(from.charAt(i));
+            let i = i + 1;
+        }
+        return to;
+    }
+
+    function String int2String(int val) {
+        var String str, newStr;
+
+        if (val < 0) {
+            let str = String.i2sRec(-val, 0);
+            let newStr = String.new(str.length() + 1);
+            do newStr.appendChar(45);
+            do String.cat(newStr, str);
+
+            do str.dispose();
+            return newStr;
+        }
+
+        return String.i2sRec(val, 0);
+    }
+
+    function String i2sRec(int val, int length) {
+        var int lastDigit, oneTenth;
+        var char c;
+        var String str;
+
+        let oneTenth = val / 10;
+        let lastDigit = val - (oneTenth * 10);
+        let c = lastDigit + 48;
+
+        if (val < 10) {
+            let str = String.new(length + 1);
+        } else {
+            let str = String.i2sRec(oneTenth, length + 1);
+        }
+
+        return str.appendChar(c);
+    }
+
+    /** Returns the integer value of this string,
+     *  until a non-digit character is detected. */
+    method int intValue() {
+        return String.string2Int(this);
+    }
+
+    /** Sets this string to hold a representation of the given value. */
+    method void setInt(int val) {
+        var String a;
+
+        do clean();
+        let a = String.int2String(val);
+        do String.cat(this, a);
+        do a.dispose();
+
+        return;
+    }
+
+    method void clean() {
+        while (current_len > 0) {
+            let current_len = current_len - 1;
+            let str_array[current_len] = 0;
+        }
+        return;
+    }
+
+    /** Returns the new line character. */
+    function char newLine() {
+        return 128;
+    }
+
+    /** Returns the backspace character. */
+    function char backSpace() {
+        return 129;
+    }
+
+    /** Returns the double quote (") character. */
+    function char doubleQuote() {
+        return 34;
+    }
+}
